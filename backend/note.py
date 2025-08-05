@@ -32,6 +32,11 @@ POST /api/token/refresh/
   "refresh": "<your-refresh-token>"
 }
 
+to see db : 
+└─$ psql -h localhost -p 5433 -U abdirahman -d safe_transportation_db
+
+show all tables  :
+\dt
 
 
 """
