@@ -44,7 +44,9 @@ INSTALLED_APPS = [
     'django.contrib.gis',
     'channels',
     'reports',
-    'django_extensions'
+    'django_extensions',
+    'locations',
+    'vehicles',
     
     
     # Add 'django_celery_results' for Celery results backend

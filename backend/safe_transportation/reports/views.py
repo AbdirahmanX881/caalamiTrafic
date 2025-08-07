@@ -1,3 +1,4 @@
+# reports/views.py
 from rest_framework import viewsets, status
 from rest_framework.response import Response
 from rest_framework.decorators import action
@@ -6,29 +7,26 @@ from .serializers import ReportSerializer
 from users.permissions import IsDriver, IsAuthority, IsAdmin
 from django.contrib.gis.geos import Point
 from django.contrib.gis.db.models.functions import Distance
+from rest_framework.permissions import IsAuthenticated
 
 class ReportViewSet(viewsets.ModelViewSet):
     queryset = Report.objects.all()
     serializer_class = ReportSerializer
+    permission_classes = [IsAuthenticated]
 
     def get_permissions(self):
-        if self.action in ['create', 'list', 'retrieve', 'report_issue', 'nearby_reports']:
-            permission_classes = [IsDriver]
+        if self.action in ['create', 'list', 'retrieve', 'report_issue', 'nearby_reports', 'my_reports']:
+            permission_classes = [IsAuthenticated]
         elif self.action in ['verify', 'resolve']:
-            permission_classes = [IsAuthority]
-        elif self.action in ['send_alert']:
+            permission_classes = [IsAuthority | IsAdmin]
+        elif self.action in ['all_reports']:
             permission_classes = [IsAdmin]
         else:
-            permission_classes = []
+            permission_classes = [IsAuthenticated]
         return [permission() for permission in permission_classes]
 
-    @action(detail=False, methods=['post'])
-    def report_issue(self, request):
-        serializer = self.get_serializer(data=request.data)
-        if serializer.is_valid():
-            serializer.save(user=request.user)
-            return Response(serializer.data, status=status.HTTP_201_CREATED)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
 
     @action(detail=False, methods=['get'])
     def nearby_reports(self, request):
@@ -53,21 +51,20 @@ class ReportViewSet(viewsets.ModelViewSet):
         return Response(serializer.data)
 
     @action(detail=True, methods=['post'])
-    def verify(self, request, pk=None):
-        report = self.get_object()
-        report.verified = True
-        report.save()
-        return Response({'status': 'report verified'})
-
-    @action(detail=True, methods=['post'])
     def resolve(self, request, pk=None):
         report = self.get_object()
         report.resolved = True
         report.save()
         return Response({'status': 'report resolved'})
 
-    @action(detail=True, methods=['post'])
-    def send_alert(self, request, pk=None):
-        report = self.get_object()
-        # 🔔 TODO: Add Firebase push notification or any alert system
-        return Response({'status': 'alert sent'})
+    @action(detail=False, methods=['get'])
+    def my_reports(self, request):
+        reports = Report.objects.filter(user=request.user)
+        serializer = self.get_serializer(reports, many=True)
+        return Response(serializer.data)
+
+    @action(detail=False, methods=['get'])
+    def all_reports(self, request):
+        reports = Report.objects.all().order_by('-created_at')
+        serializer = self.get_serializer(reports, many=True)
+        return Response(serializer.data)
